@@ -11,6 +11,20 @@ Parameters:
     Type: String
     NoEcho: true
     Description: 書き込み用の合言葉（ダッシュボードにだけ入れる）
+  SalesApiKey:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: Levela 営業分析APIの個人キー（lvla_〜）。ブラウザには出さない
+  JawsApiKey:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: ジョーズくん外部APIの鍵（jaws_〜）。ハッシュだけをジョーズくん側に渡す
+  JawsApiUrl:
+    Type: String
+    Default: https://app.levela.co.jp/advances-course-task/api/external/v1/dashboard
+    Description: ジョーズくん外部APIのURL
   AllowedOrigin:
     Type: String
     Default: '*'
@@ -42,12 +56,22 @@ Resources:
       Handler: index.handler
       CodeUri: .
       MemorySize: 512
-      Timeout: 15
+      Timeout: 120
       Environment:
         Variables:
           BUCKET: !Ref DataBucket
           READ_TOKEN: !Ref ReadToken
           WRITE_TOKEN: !Ref WriteToken
+          SALES_API_KEY: !Ref SalesApiKey
+          JAWS_API_KEY: !Ref JawsApiKey
+          JAWS_API_URL: !Ref JawsApiUrl
+      Events:
+        JawsHourly:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 hour)
+            Description: ジョーズくんのデータを1時間ごとに取得してS3に保存
+            Input: '{"jaws":"refresh"}'
       Policies:
         - S3CrudPolicy: { BucketName: !Ref DataBucket }
       FunctionUrlConfig:
