@@ -26,13 +26,21 @@ const Q = {
   postsDone: '【投稿した方】この2週間で何投稿したか',
   stepsNext: '【初投稿がまだの方】次の2週間で何ステップ進めるか',
   postsNext: '【初投稿完了の方】次の2週間で何投稿するか',
-  worry:     '疑問、不安、困っていること',
+  worry:     '添削会で聞きたいこと',
+  textDone:  '2週間でやってきたこと（内容）',
+  textNext:  '次の2週間でやること（内容）',
 };
+
+// 記入例（フォームの説明に表示）
+const EX_DONE = '例：ステップ3〜5の動画を見て、プロフィール文を完成させました。リール1本の台本も書き始めました。\n例（投稿した方）：リールを3本投稿しました。保存数を増やすために表紙のデザインを変えてみました。';
+const EX_NEXT = '例：ステップ6まで進めて、初投稿をします。\n例（投稿した方）：週3本のペースでリールを投稿して、ハッシュタグを見直します。';
+const EX_ASK  = '例：伸びている投稿と伸びていない投稿の違いを見てほしいです。';
 
 const CLASSES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(c => c + '組');
 
+// 新しい列は後ろに足す（既存の回答の列がずれないように）
 const HEADERS = ['送信日時', Q.teacher, Q.klass, Q.student, Q.url,
-  Q.stepsDone, Q.postsDone, Q.stepsNext, Q.postsNext, Q.worry];
+  Q.stepsDone, Q.postsDone, Q.stepsNext, Q.postsNext, Q.worry, Q.textDone, Q.textNext];
 
 // ===== フォーム作成（1回だけ実行） =====
 function createForm() {
@@ -82,13 +90,17 @@ function buildForm_(form) {
     .setHelpText('初投稿がまだの方はステップ数、投稿した方は投稿数を数字だけで入力してください（当てはまらない方は空欄でOK）');
   form.addTextItem().setTitle(Q.stepsDone).setValidation(num());
   form.addTextItem().setTitle(Q.postsDone).setValidation(num());
+  form.addParagraphTextItem().setTitle(Q.textDone)
+    .setHelpText('この2週間でやったことを文章で書いてください\n' + EX_DONE).setRequired(true);
 
   form.addSectionHeaderItem().setTitle('次の2週間でやること')
     .setHelpText('初投稿がまだの方は進めるステップ数、初投稿完了の方は投稿数を数字だけで入力してください（当てはまらない方は空欄でOK）');
   form.addTextItem().setTitle(Q.stepsNext).setValidation(num());
   form.addTextItem().setTitle(Q.postsNext).setValidation(num());
+  form.addParagraphTextItem().setTitle(Q.textNext)
+    .setHelpText('次の2週間でやることを文章で書いてください\n' + EX_NEXT).setRequired(true);
 
-  form.addParagraphTextItem().setTitle(Q.worry);
+  form.addParagraphTextItem().setTitle(Q.worry).setHelpText(EX_ASK);
 }
 
 /** 講師名をあいうえお順に */
@@ -188,14 +200,7 @@ function onReportSubmit(e) {
     if (!key) throw new Error('講師一覧に講師名がありません: ' + teacher);
     const sheetId = teachers[key];
 
-    const ss = SpreadsheetApp.openById(sheetId);
-    let sh = ss.getSheetByName(REPORT_TAB);
-    if (!sh) {
-      sh = ss.insertSheet(REPORT_TAB);
-      sh.appendRow(HEADERS);
-      sh.setFrozenRows(1);
-      sh.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold');
-    }
+    const sh = reportSheet_(SpreadsheetApp.openById(sheetId));
 
     const row = HEADERS.map(h =>
       h === '送信日時' ? e.response.getTimestamp() : (ans[h] ?? ''));
@@ -203,6 +208,20 @@ function onReportSubmit(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/** 転記先タブを用意する（なければ作る。見出しが古ければ今の見出しに直す） */
+function reportSheet_(ss) {
+  let sh = ss.getSheetByName(REPORT_TAB);
+  if (!sh) {
+    sh = ss.insertSheet(REPORT_TAB);
+    sh.setFrozenRows(1);
+  }
+  const head = sh.getRange(1, 1, 1, HEADERS.length);
+  if (head.getDisplayValues()[0].join('\t') !== HEADERS.join('\t')) {
+    head.setValues([HEADERS]).setFontWeight('bold');
+  }
+  return sh;
 }
 
 function norm_(s) {
@@ -289,6 +308,8 @@ function submitReport(d) {
   const blank = k => String(d[k] ?? '').trim() === '';
   if (blank('stepsDone') && blank('postsDone')) throw new Error('「2週間でやってきたこと」はステップ数か投稿数のどちらかを入力してください');
   if (blank('stepsNext') && blank('postsNext')) throw new Error('「次の2週間でやること」はステップ数か投稿数のどちらかを入力してください');
+  if (blank('textDone')) throw new Error('「2週間でやってきたこと（内容）」を入力してください');
+  if (blank('textNext')) throw new Error('「次の2週間でやること（内容）」を入力してください');
 
   const teachers = loadTeachers_();
   const key = Object.keys(teachers).find(k => norm_(k) === norm_(d.teacher));
@@ -301,18 +322,13 @@ function submitReport(d) {
   ans[Q.url] = url;
   nums.forEach(k => { const v = String(d[k] ?? '').trim(); ans[Q[k]] = v === '' ? '' : Number(v); });
   ans[Q.worry] = String(d.worry || '').trim();
+  ans[Q.textDone] = String(d.textDone || '').trim();
+  ans[Q.textNext] = String(d.textNext || '').trim();
 
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const ss = SpreadsheetApp.openById(teachers[key]);
-    let sh = ss.getSheetByName(REPORT_TAB);
-    if (!sh) {
-      sh = ss.insertSheet(REPORT_TAB);
-      sh.appendRow(HEADERS);
-      sh.setFrozenRows(1);
-      sh.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold');
-    }
+    const sh = reportSheet_(SpreadsheetApp.openById(teachers[key]));
     sh.appendRow(HEADERS.map(h => h === '送信日時' ? new Date() : (ans[h] ?? '')));
   } finally {
     lock.releaseLock();
