@@ -15,6 +15,7 @@
   .hint { font-size: 12px; color: #666; font-weight: 400; margin: -2px 0 6px; }
   input, select, textarea { width: 100%; padding: 10px; font-size: 15px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
   textarea { min-height: 90px; resize: vertical; }
+  .ex { font-size: 12px; color: #555; background: #f1f5fb; border-left: 3px solid #1a73e8; border-radius: 4px; padding: 8px 10px; margin: 0 0 8px; line-height: 1.6; }
   input:focus, select:focus, textarea:focus { outline: none; border-color: #1a73e8; }
   .section { margin-top: 26px; padding-top: 14px; border-top: 1px solid #eee; }
   .section h2 { font-size: 15px; margin: 0 0 4px; }
@@ -67,6 +68,9 @@
           <input id="postsDone" name="postsDone" type="number" inputmode="numeric" min="0" step="1" placeholder="例：5">
         </div>
       </div>
+      <label for="textDone">やってきたことを文章で<span class="req">*</span></label>
+      <div class="ex">例：ステップ3〜5の動画を見て、プロフィール文を完成させました。リール1本の台本も書き始めました。<br>例（投稿した方）：リールを3本投稿しました。保存数を増やすために表紙のデザインを変えてみました。</div>
+      <textarea id="textDone" name="textDone" required></textarea>
     </div>
 
     <div class="section">
@@ -82,9 +86,13 @@
           <input id="postsNext" name="postsNext" type="number" inputmode="numeric" min="0" step="1" placeholder="例：5">
         </div>
       </div>
+      <label for="textNext">やることを文章で<span class="req">*</span></label>
+      <div class="ex">例：ステップ6まで進めて、初投稿をします。<br>例（投稿した方）：週3本のペースでリールを投稿して、ハッシュタグを見直します。</div>
+      <textarea id="textNext" name="textNext" required></textarea>
     </div>
 
-    <label for="worry">疑問、不安、困っていること</label>
+    <label for="worry">添削会で聞きたいこと</label>
+    <div class="ex">例：伸びている投稿と伸びていない投稿の違いを見てほしいです。</div>
     <textarea id="worry" name="worry"></textarea>
 
     <button type="submit" id="btn">送信する</button>
@@ -112,6 +120,8 @@
     });
     if (val('stepsDone') === '' && val('postsDone') === '') msgs.push('「2週間でやってきたこと」はステップ数か投稿数のどちらかを入力してください');
     if (val('stepsNext') === '' && val('postsNext') === '') msgs.push('「次の2週間でやること」はステップ数か投稿数のどちらかを入力してください');
+    if (val('textDone') === '') msgs.push('「やってきたこと」を文章で入力してください');
+    if (val('textNext') === '') msgs.push('「次の2週間でやること」を文章で入力してください');
     return msgs.filter(function (m, i, a) { return a.indexOf(m) === i; });
   }
 
@@ -122,7 +132,7 @@
     err.textContent = '';
     btn.disabled = true; btn.textContent = '送信中...';
     var d = {};
-    ['student', 'teacher', 'klass', 'url', 'stepsDone', 'postsDone', 'stepsNext', 'postsNext', 'worry']
+    ['student', 'teacher', 'klass', 'url', 'stepsDone', 'postsDone', 'stepsNext', 'postsNext', 'textDone', 'textNext', 'worry']
       .forEach(function (k) { d[k] = val(k); });
     google.script.run
       .withSuccessHandler(function () {
