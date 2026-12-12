@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 12px; background: #f5f7fa; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; color: #222; }
+  .card { max-width: 480px; margin: 0 auto; background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.08); padding: 28px 22px; }
+  h1 { color: #1a73e8; font-size: 22px; text-align: center; margin: 0 0 6px; }
+  .lead { text-align: center; font-size: 13px; color: #666; margin: 0 0 22px; }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 18px 0 6px; }
+  .req { color: #d93025; margin-left: 4px; }
+  .note { font-size: 12px; color: #d93025; font-weight: 400; margin: -2px 0 6px; }
+  .hint { font-size: 12px; color: #666; font-weight: 400; margin: -2px 0 6px; }
+  input, select, textarea { width: 100%; padding: 10px; font-size: 15px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
+  textarea { min-height: 90px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: #1a73e8; }
+  .section { margin-top: 26px; padding-top: 14px; border-top: 1px solid #eee; }
+  .section h2 { font-size: 15px; margin: 0 0 4px; }
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; }
+  .row label { font-size: 13px; }
+  button { width: 100%; margin-top: 26px; padding: 13px; font-size: 16px; font-weight: 700; color: #fff; background: #1a73e8; border: 0; border-radius: 6px; cursor: pointer; }
+  button:disabled { background: #9bbcf0; cursor: default; }
+  .err { color: #d93025; font-size: 13px; margin-top: 12px; white-space: pre-line; }
+  .done { text-align: center; padding: 30px 0; }
+  .done p { font-size: 16px; }
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <h1>添削会 進捗報告フォーム</h1>
+  <p class="lead">添削会のタイミングで、この2週間の進捗を報告してください。</p>
+
+  <form id="f" autocomplete="off" novalidate>
+    <label for="student">あなたのお名前<span class="req">*</span></label>
+    <div class="note">※ひらがなのみ（スペース・漢字・カタカナ不可）</div>
+    <input id="student" name="student" placeholder="やまだはなこ" required>
+
+    <label for="teacher">担当講師名（検索）<span class="req">*</span></label>
+    <input id="teacher" name="teacher" list="teacherList" placeholder="名前を入力して選択..." required>
+    <datalist id="teacherList">
+      <? for (var i = 0; i < teachers.length; i++) { ?><option value="<?= teachers[i] ?>"><? } ?>
+    </datalist>
+
+    <label for="klass">クラス名<span class="req">*</span></label>
+    <select id="klass" name="klass" required>
+      <option value="">選択してください</option>
+      <? for (var j = 0; j < classes.length; j++) { ?><option value="<?= classes[j] ?>"><?= classes[j] ?></option><? } ?>
+    </select>
+
+    <label for="url">アカウントURL<span class="req">*</span></label>
+    <div class="hint">InstagramアカウントのURLを貼ってください<br>例：https://www.instagram.com/xxxxx/</div>
+    <input id="url" name="url" type="url" inputmode="url" placeholder="https://www.instagram.com/xxxxx/" required>
+
+    <div class="section">
+      <h2>2週間でやってきたこと・できたこと<span class="req">*</span></h2>
+      <div class="note">※どちらか一方は必ず入力してください（数字のみ）</div>
+      <div class="row">
+        <div>
+          <label for="stepsDone">初投稿がまだの方<br>何ステップ進めたか</label>
+          <input id="stepsDone" name="stepsDone" type="number" inputmode="numeric" min="0" step="1" placeholder="例：3">
+        </div>
+        <div>
+          <label for="postsDone">投稿した方<br>何投稿したか</label>
+          <input id="postsDone" name="postsDone" type="number" inputmode="numeric" min="0" step="1" placeholder="例：5">
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>次の2週間でやること<span class="req">*</span></h2>
+      <div class="note">※どちらか一方は必ず入力してください（数字のみ）</div>
+      <div class="row">
+        <div>
+          <label for="stepsNext">初投稿がまだの方<br>何ステップ進めるか</label>
+          <input id="stepsNext" name="stepsNext" type="number" inputmode="numeric" min="0" step="1" placeholder="例：3">
+        </div>
+        <div>
+          <label for="postsNext">初投稿完了の方<br>何投稿するか</label>
+          <input id="postsNext" name="postsNext" type="number" inputmode="numeric" min="0" step="1" placeholder="例：5">
+        </div>
+      </div>
+    </div>
+
+    <label for="worry">疑問、不安、困っていること</label>
+    <textarea id="worry" name="worry"></textarea>
+
+    <button type="submit" id="btn">送信する</button>
+    <div class="err" id="err"></div>
+  </form>
+</div>
+
+<script>
+  var TEACHERS = <?!= JSON.stringify(teachers) ?>;
+  var f = document.getElementById('f');
+  var err = document.getElementById('err');
+  var btn = document.getElementById('btn');
+
+  function val(id) { return document.getElementById(id).value.trim(); }
+
+  function check() {
+    var msgs = [];
+    if (!/^[ぁ-ゖー]+$/.test(val('student'))) msgs.push('お名前はひらがなのみで入力してください（スペース・漢字・カタカナ不可）');
+    if (TEACHERS.indexOf(val('teacher')) < 0) msgs.push('担当講師名は候補の中から選んでください');
+    if (!val('klass')) msgs.push('クラス名を選んでください');
+    if (!/^https?:\/\/\S+$/.test(val('url'))) msgs.push('アカウントURLは https:// から始まるURLを入力してください');
+    ['stepsDone', 'postsDone', 'stepsNext', 'postsNext'].forEach(function (k) {
+      var v = val(k);
+      if (v !== '' && !/^\d+$/.test(v)) msgs.push('ステップ数・投稿数は数字だけで入力してください');
+    });
+    if (val('stepsDone') === '' && val('postsDone') === '') msgs.push('「2週間でやってきたこと」はステップ数か投稿数のどちらかを入力してください');
+    if (val('stepsNext') === '' && val('postsNext') === '') msgs.push('「次の2週間でやること」はステップ数か投稿数のどちらかを入力してください');
+    return msgs.filter(function (m, i, a) { return a.indexOf(m) === i; });
+  }
+
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var msgs = check();
+    if (msgs.length) { err.textContent = msgs.join('\n'); return; }
+    err.textContent = '';
+    btn.disabled = true; btn.textContent = '送信中...';
+    var d = {};
+    ['student', 'teacher', 'klass', 'url', 'stepsDone', 'postsDone', 'stepsNext', 'postsNext', 'worry']
+      .forEach(function (k) { d[k] = val(k); });
+    google.script.run
+      .withSuccessHandler(function () {
+        document.getElementById('card').innerHTML =
+          '<h1>添削会 進捗報告フォーム</h1><div class="done"><p>送信しました。ありがとうございました！</p></div>';
+      })
+      .withFailureHandler(function (e2) {
+        err.textContent = (e2 && e2.message) || '送信に失敗しました。もう一度お試しください。';
+        btn.disabled = false; btn.textContent = '送信する';
+      })
+      .submitReport(d);
+  });
+</script>
+</body>
+</html>
