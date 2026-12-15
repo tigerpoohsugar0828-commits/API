@@ -11,8 +11,8 @@
  */
 
 // ===== 設定 =====
-const TEACHER_LIST_ID = '1XHbbFYazquX_oQvgylaKqa56i_HsYaQswsQSLR4zkG8'; // SnsClub講師一覧
-const TEACHER_TABS = ['通常講師', '専属講師'];
+const TEACHER_LIST_ID = '1BHYSHBIJIhK8-Ob6I-0F_iPKPciS4gZ19Hm6F9xojek'; // 講師DB（2026-12-15 SnsClub講師一覧から移行）
+const TEACHER_TABS = ['クラス情報管理'];  // 講師DBのタブ（通常・専属が1タブにまとまっている）
 const REPORT_TAB = 'フォーム回答';   // 各講師シートに作る転記先タブ名
 const FORM_TITLE = '添削会 進捗報告フォーム';
 
@@ -147,12 +147,13 @@ function loadTeachers_() {
     const values = range.getDisplayValues();
     const rich = range.getRichTextValues();
 
-    let hr = -1, cName = -1, cSheet = -1, cActive = -1;
+    let hr = -1, cName = -1, cSheet = -1, cActive = -1, cRetired = -1;
     for (let r = 0; r < Math.min(5, values.length); r++) {
       const row = values[r].map(v => String(v).trim());
       if (row.includes('講師名') && row.includes('生徒管理シート')) {
         hr = r; cName = row.indexOf('講師名'); cSheet = row.indexOf('生徒管理シート');
         cActive = row.indexOf('稼働中/未稼働');
+        cRetired = row.indexOf('退職');
         break;
       }
     }
@@ -162,11 +163,18 @@ function loadTeachers_() {
       const name = String(values[r][cName]).trim();
       if (!name) continue;
       if (cActive >= 0 && String(values[r][cActive]).includes('未稼働')) continue;
+      if (cRetired >= 0 && isRetired_(values[r][cRetired])) continue; // 退職（TRUE／退職済み）は除く
       const id = sheetIdFrom_(rich[r][cSheet], values[r][cSheet]);
       if (id && !map[name]) map[name] = id;
     }
   });
   return map;
+}
+
+/** 講師DBの「退職」列：TRUE または「退職済み」なら退職扱い */
+function isRetired_(v) {
+  const s = String(v === null || v === undefined ? '' : v).trim();
+  return v === true || s.toUpperCase() === 'TRUE' || s.indexOf('退職') !== -1;
 }
 
 function sheetIdFrom_(richCell, text) {
@@ -251,18 +259,19 @@ function diagnoseTeachers() {
     const range = sh.getDataRange();
     const values = range.getDisplayValues();
     const rich = range.getRichTextValues();
-    let hr = -1, cName = -1, cSheet = -1, cActive = -1;
+    let hr = -1, cName = -1, cSheet = -1, cActive = -1, cRetired = -1;
     for (let r = 0; r < Math.min(5, values.length); r++) {
       const row = values[r].map(v => String(v).trim());
-      if (row.includes('講師名') && row.includes('生徒管理シート')) { hr = r; cName = row.indexOf('講師名'); cSheet = row.indexOf('生徒管理シート'); cActive = row.indexOf('稼働中/未稼働'); break; }
+      if (row.includes('講師名') && row.includes('生徒管理シート')) { hr = r; cName = row.indexOf('講師名'); cSheet = row.indexOf('生徒管理シート'); cActive = row.indexOf('稼働中/未稼働'); cRetired = row.indexOf('退職'); break; }
     }
-    const c = { 名前あり: 0, 未稼働: 0, シートなし: 0, 重複: 0, 採用: 0 };
+    const c = { 名前あり: 0, 退職: 0, 未稼働: 0, シートなし: 0, 重複: 0, 採用: 0 };
     const statuses = {};
     const noSheet = [];
     for (let r = hr + 1; r < values.length; r++) {
       const name = String(values[r][cName]).trim();
       if (!name) continue;
       c.名前あり++;
+      if (cRetired >= 0 && isRetired_(values[r][cRetired])) { c.退職++; continue; }
       const st = cActive >= 0 ? String(values[r][cActive]).trim() : '(列なし)';
       statuses[st || '(空欄)'] = (statuses[st || '(空欄)'] || 0) + 1;
       if (cActive >= 0 && st.includes('未稼働')) { c.未稼働++; continue; }
